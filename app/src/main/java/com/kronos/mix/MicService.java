@@ -34,7 +34,7 @@ public class MicService extends Service {
   OkHttpClient http;
   String url;
   PowerManager.WakeLock cpu;
-  WifiManager.WifiLock wifi;
+  WifiManager.WifiLock wifi, fast;
 
   @Override public IBinder onBind(Intent i) { return null; }
 
@@ -59,6 +59,11 @@ public class MicService extends Service {
     wifi = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE))
         .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "kmix:wifi");
     wifi.acquire();
+    if (Build.VERSION.SDK_INT >= 29) { // Wi-Fi em modo de baixa latencia (tela ligada)
+      fast = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE))
+          .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "kmix:fast");
+      fast.acquire();
+    }
 
     running = true;
     http = new OkHttpClient.Builder().pingInterval(10, TimeUnit.SECONDS).build();
@@ -120,6 +125,7 @@ public class MicService extends Service {
     if (ws != null) ws.close(1000, null);
     if (cpu != null && cpu.isHeld()) cpu.release();
     if (wifi != null && wifi.isHeld()) wifi.release();
+    if (fast != null && fast.isHeld()) fast.release();
     super.onDestroy();
   }
 }
