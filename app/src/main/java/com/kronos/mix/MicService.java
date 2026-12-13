@@ -92,7 +92,7 @@ public class MicService extends Service {
     int min = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
     AudioRecord rec;
     try {
-      rec = new AudioRecord(MediaRecorder.AudioSource.MIC, sr, AudioFormat.CHANNEL_IN_MONO,
+      rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, sr, AudioFormat.CHANNEL_IN_MONO,
           AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 4096));
     } catch (SecurityException e) { stopSelf(); return; }
     if (rec.getState() != AudioRecord.STATE_INITIALIZED) { rec.release(); stopSelf(); return; }
