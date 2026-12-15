@@ -95,16 +95,17 @@ public class MicService extends Service {
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
     int sr = 48000;
     int min = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-    AudioRecord rec;
+    AudioRecord rec = null;
+    int[] sources = { Build.VERSION.SDK_INT >= 24 ? MediaRecorder.AudioSource.UNPROCESSED : MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.MIC };
     try {
-      rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, sr, AudioFormat.CHANNEL_IN_MONO,
-          AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 4096));
+      for (int src : sources) {
+        rec = new AudioRecord(src, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 4096));
+        if (rec.getState() == AudioRecord.STATE_INITIALIZED) break;
+        rec.release(); rec = null;
+      }
     } catch (SecurityException e) { stopSelf(); return; }
-    if (rec.getState() != AudioRecord.STATE_INITIALIZED) { rec.release(); stopSelf(); return; }
-    if (NoiseSuppressor.isAvailable()) {
-      NoiseSuppressor ns = NoiseSuppressor.create(rec.getAudioSessionId());
-      if (ns != null) ns.setEnabled(true);
-    }
+    if (rec == null) { stopSelf(); return; }
+    // sem NoiseSuppressor do Android: a reducao de ruido fica so no PC (evita processar duas vezes e soar robotico)
     rec.startRecording();
     short[] s = new short[256];
     byte[] b = new byte[512];
