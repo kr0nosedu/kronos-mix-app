@@ -30,9 +30,10 @@ import okio.ByteString;
 public class MicService extends Service {
   static volatile boolean running;
   volatile boolean open;
+  volatile int fails;
   volatile WebSocket ws;
   OkHttpClient http;
-  String url;
+  volatile String url;
   PowerManager.WakeLock cpu;
   WifiManager.WifiLock wifi, fast;
 
@@ -78,7 +79,7 @@ public class MicService extends Service {
         new WebSocketListener() {
           @Override public void onOpen(WebSocket s, Response r) {
             s.send("{\"type\":\"hello\",\"sampleRate\":48000}");
-            open = true;
+            open = true; fails = 0;
           }
           @Override public void onClosing(WebSocket s, int c, String why) { s.close(1000, null); }
           @Override public void onClosed(WebSocket s, int c, String why) { retry(); }
@@ -88,7 +89,13 @@ public class MicService extends Service {
 
   void retry() {
     open = false;
-    if (running) new Handler(Looper.getMainLooper()).postDelayed(this::connect, 1000);
+    if (!running) return;
+    if (++fails % 5 != 0) { new Handler(Looper.getMainLooper()).postDelayed(this::connect, 1000); return; }
+    new Thread(() -> { // caiu varias vezes: o IP do PC pode ter mudado
+      String u = Finder.find(url);
+      if (u != null) { url = u; getSharedPreferences("kmix", MODE_PRIVATE).edit().putString("url", u).apply(); }
+      new Handler(Looper.getMainLooper()).postDelayed(this::connect, 1000);
+    }).start();
   }
 
   void loop() {

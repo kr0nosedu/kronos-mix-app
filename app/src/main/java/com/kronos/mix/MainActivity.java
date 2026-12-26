@@ -37,12 +37,29 @@ public class MainActivity extends Activity {
     web.setWebViewClient(new WebViewClient() {
       @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
         if (!r.isForMainFrame()) return;
-        Toast.makeText(MainActivity.this, "PC nao encontrado. Rode o INICIAR.bat e confira o endereco.", Toast.LENGTH_LONG).show();
-        ask();
+        v.loadData("<body style='background:#050506'></body>", "text/html", "utf-8");
+        search();
       }
     });
     web.addJavascriptInterface(new Bridge(), "KMIX");
-    if (sp.getString("url", null) == null) ask(); else load();
+    search();
+  }
+
+  boolean searching;
+
+  void search() {
+    if (searching) return;
+    searching = true;
+    Toast.makeText(this, "Procurando o PC na rede...", Toast.LENGTH_SHORT).show();
+    new Thread(() -> {
+      String u = Finder.find(sp.getString("url", null));
+      if (u != null) sp.edit().putString("url", u).apply();
+      runOnUiThread(() -> {
+        searching = false;
+        if (isFinishing() || isDestroyed()) return;
+        if (u != null) load(); else ask();
+      });
+    }).start();
   }
 
   void load() { web.loadUrl(sp.getString("url", "") + "/?app=1"); }
@@ -51,9 +68,10 @@ public class MainActivity extends Activity {
     EditText e = new EditText(this);
     e.setText(sp.getString("url", "http://192.168.0.34:8080"));
     new AlertDialog.Builder(this)
-        .setTitle("Endereco do PC")
-        .setMessage("Wi-Fi: http://IP-DO-PC:8080\nUSB: http://localhost:8080")
+        .setTitle("PC nao conectado")
+        .setMessage("Abra o KRONOS MIX no PC, no mesmo Wi-Fi, e toque em Procurar.\n\nOu digite: http://IP-DO-PC:8080")
         .setView(e).setCancelable(false)
+        .setNeutralButton("Procurar", (d, w) -> search())
         .setPositiveButton("Conectar", (d, w) -> {
           String u = e.getText().toString().trim().replaceAll("/+$", "");
           if (!u.startsWith("http")) u = "http://" + u;
